@@ -1,0 +1,11 @@
+{
+    "algorithm-language": "Python",
+    "parameters": {
+        "lookback_days": "126",
+        "smooth_days": "5",
+        "entry_z": "-1.0",
+        "exit_z": "0.5",
+        "vol_threshold": "0.15"
+    },
+    "description": "Contrarian S&P 500 news-sentiment strategy"
+}
