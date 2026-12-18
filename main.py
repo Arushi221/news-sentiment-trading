@@ -1,37 +1,15 @@
 # region imports
 from AlgorithmImports import *
-import re
 from collections import deque
+from sentiment.wordlist import WordListScorer
+from sentiment.finbert import FinBertScorer
+from config import SENTIMENT_MODEL
 # endregion
 
 # Small finance word lists (inspired by the Loughran-McDonald dictionary).
 # A word list is used instead of FinBERT: it is fast, deterministic, and
 # has no lookahead bias from a model trained on future data.
-NEGATIVE = set("""
-loss losses lose losing decline declines declined drop drops dropped fall falls
-fell plunge plunges plunged slump slumps crash crashes crashed selloff sell-off
-recession crisis fear fears worried worry concern concerns risk risks warning
-warns warned downgrade downgraded cut cuts slashed layoffs bankruptcy default
-lawsuit probe investigation fraud volatile volatility uncertainty uncertain
-weak weaker weakness tumble tumbles tumbled sank sink slowdown inflation
-tariff tariffs war sanctions shutdown turmoil panic bearish negative miss missed
-""".split())
-POSITIVE = set("""
-gain gains gained rise rises rose rising rally rallies rallied surge surges
-surged jump jumps jumped record high highs growth grow grows strong stronger
-strength beat beats upgrade upgraded optimism optimistic confidence boost
-boosted profit profits profitable recovery recover recovered rebound rebounds
-bullish positive stable stability expand expansion outperform improve improved
-improvement soar soars soared agreement deal approval approved
-""".split())
-WORD_RE = re.compile(r"[a-z\-]+")
 
-
-def score_text(text):
-    words = WORD_RE.findall(text.lower())
-    pos = sum(w in POSITIVE for w in words)
-    neg = sum(w in NEGATIVE for w in words)
-    return (pos - neg) / (pos + neg + 1)   # -1 (very negative) .. +1
 
 
 class NewsSentimentContrarian(QCAlgorithm):
@@ -61,6 +39,13 @@ class NewsSentimentContrarian(QCAlgorithm):
         self._exit_z = float(self.get_parameter("exit_z", 0.5))
         self._vol_threshold = float(self.get_parameter("vol_threshold", 0.15))
 
+        if SENTIMENT_MODEL == "wordlist":
+            self.scorer = WordListScorer()
+        elif SENTIMENT_MODEL == "finbert":
+            self.scorer = FinBertScorer()
+        else:
+            raise ValueError(f"Unknown sentiment model: {SENTIMENT_MODEL}")
+
         # News feeds: SPY + large S&P 500 constituents.
         tickers = ["SPY", "AAPL", "MSFT", "AMZN", "GOOGL", "NVDA",
                    "JPM", "BAC", "XOM", "JNJ", "WMT"]
@@ -81,11 +66,12 @@ class NewsSentimentContrarian(QCAlgorithm):
         )
         # Warm up so the sentiment history is filled before trading.
         self.set_warm_up(timedelta(days=int(self._lookback * 1.5)))
+    
 
     def on_data(self, data):
         for article in data.get(TiingoNews).values():
             text = f"{article.title} {article.description}"
-            self._today_scores.append(score_text(text))
+            self._today_scores.append(self.scorer.score(text))
 
     def _rebalance(self):
         # Close out today's sentiment bucket.
