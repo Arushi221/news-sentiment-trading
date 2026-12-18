@@ -53,4 +53,4 @@ Tiingo news data is available in QuantConnect cloud backtests.
 - Score articles with FinBERT or an LLM
 - Add an elections / policy-event calendar as a "stable government" signal
 
-*Research project, not financial advice.*
+*Personal project, not financial advice.*
